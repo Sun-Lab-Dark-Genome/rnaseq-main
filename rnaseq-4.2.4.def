@@ -1,0 +1,322 @@
+Bootstrap: docker
+From: debian:bookworm
+
+%files
+    . /opt/build
+
+%environment
+    export LANG=C.UTF-8
+    export LC_ALL=C.UTF-8
+    export TERM=xterm
+
+%post
+
+    set -e
+
+    # ============================================================
+    # Main RNA-seq environment
+    # ============================================================
+
+    apt-get update -y
+
+    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+        python3 \
+        python-is-python3 \
+        python3-biopython \
+        python3-pysam \
+        gawk \
+        vim-nox \
+        pigz \
+        sed \
+        samtools \
+        default-jre \
+        libpicard-java \
+        fastp \
+        rna-star \
+        subread \
+        bedtools \
+        libssl3 \
+        libssl-dev \
+        zlib1g \
+        zlib1g-dev \
+        gnu-which \
+        wget \
+        curl \
+        ca-certificates \
+        build-essential \
+        make \
+        gcc \
+        g++ \
+        bzip2 \
+        xz-utils \
+        libncurses-dev \
+	file \
+	r-cran-optparse \
+        r-cran-viridislite \
+        r-cran-gplots \
+        r-cran-ggplot2 \
+        r-cran-ggrepel \
+        r-cran-openxlsx \
+        r-bioc-rsubread \
+        r-bioc-edger \
+        r-bioc-limma \
+        r-bioc-deseq2 \
+        r-bioc-dexseq \
+        r-bioc-gsva \
+        r-bioc-biocparallel
+
+    mkdir -p /usr/local/share
+
+    ln -sf /usr/share/java/picard.jar \
+        /usr/local/share/picard.jar
+
+    # ============================================================
+    # Install Sun Lab RNA-seq pipeline
+    # ============================================================
+
+    mkdir -p /opt/rnaseq
+
+    cp -a /opt/build/. /opt/rnaseq/
+
+    # Remove SQuIRE source copy from rnaseq tree
+    rm -rf /opt/rnaseq/SQuIRE
+
+    cd /opt/rnaseq
+
+    /bin/bash install.sh
+
+
+    # ============================================================
+    # Build isolated Python 2.7 environment for SQuIRE
+    # ============================================================
+
+    cd /tmp
+
+    wget \
+      https://www.python.org/ftp/python/2.7.18/Python-2.7.18.tgz
+
+    tar -xzf Python-2.7.18.tgz
+
+    cd Python-2.7.18
+
+    ./configure \
+        --prefix=/opt/squire \
+        --with-ensurepip=install
+
+    make -j4
+
+    make install
+
+
+    # ============================================================
+    # Update Python 2 packaging tools
+    # ============================================================
+
+    /opt/squire/bin/python2.7 -m pip install \
+        "pip<21" \
+        "setuptools<45" \
+        wheel \
+        setuptools_scm
+
+
+    # ============================================================
+    # Install SQuIRE
+    # ============================================================
+
+    cd /opt/build/SQuIRE
+
+    /opt/squire/bin/python2.7 -m pip install .
+
+
+        # ============================================================
+    # Install SQuIRE-compatible legacy binaries manually
+    # ============================================================
+
+    mkdir -p /opt/squire/bin
+    mkdir -p /tmp/squire_tools
+
+    cd /tmp/squire_tools
+
+
+    # ------------------------------------------------------------
+    # STAR 2.5.3a
+    # ------------------------------------------------------------
+
+    tar -xzf \
+        /opt/build/SQuIRE/squire/software/STAR-2.5.3a.tar.gz
+
+    cp STAR-2.5.3a/bin/Linux_x86_64/STAR \
+        /opt/squire/bin/STAR
+
+    chmod 755 /opt/squire/bin/STAR
+
+
+    # ------------------------------------------------------------
+    # StringTie 1.3.3b
+    # ------------------------------------------------------------
+
+    tar -xzf \
+        /opt/build/SQuIRE/squire/software/stringtie-1.3.3b.Linux_x86_64.tar.gz
+
+    STRINGTIE=$(find . -type f -name stringtie | head -1)
+
+    cp "$STRINGTIE" \
+        /opt/squire/bin/stringtie
+
+    chmod 755 /opt/squire/bin/stringtie
+
+
+    # ------------------------------------------------------------
+    # samtools 1.1
+    # ------------------------------------------------------------
+
+    tar -xjf \
+        /opt/build/SQuIRE/squire/software/samtools-1.1.tar.bz2
+
+    cd samtools-1.1
+
+    make -j4
+
+    cp samtools \
+        /opt/squire/bin/samtools
+
+    chmod 755 /opt/squire/bin/samtools
+
+
+    # ------------------------------------------------------------
+    # bedtools
+    #
+    # IMPORTANT:
+    # bundled bedtools 2.25 does not compile with GCC 12.
+    #
+    # Use Debian's working bedtools binary instead.
+    # SQuIRE Count does not require bedtools to be exactly 2.25.0.
+    # ------------------------------------------------------------
+
+    cp /usr/bin/bedtools \
+        /opt/squire/bin/bedtools
+
+    chmod 755 /opt/squire/bin/bedtools
+
+
+    # ------------------------------------------------------------
+    # Verify isolated environment
+    # ------------------------------------------------------------
+
+    export PATH="/opt/squire/bin:$PATH"
+
+    echo "===== SQuIRE ====="
+    which squire
+    squire --help >/dev/null
+
+    echo "===== Python ====="
+    /opt/squire/bin/python2.7 --version
+
+    echo "===== STAR ====="
+    /opt/squire/bin/STAR --version
+
+    echo "===== samtools ====="
+    /opt/squire/bin/samtools --version | head -1
+
+    echo "===== bedtools ====="
+    /opt/squire/bin/bedtools --version
+
+    echo "===== stringtie ====="
+    /opt/squire/bin/stringtie --version
+
+
+    # ============================================================
+    # Verify SQuIRE installation during build
+    # ============================================================
+
+    echo "===== SQuIRE executable ====="
+
+    which squire
+
+    squire --help >/dev/null
+
+
+    echo "===== SQuIRE environment ====="
+
+    /opt/squire/bin/python2.7 --version
+
+    echo "STAR:"
+    STAR --version || true
+
+    echo "samtools:"
+    samtools --version | head -1 || true
+
+    echo "bedtools:"
+    bedtools --version || true
+
+    echo "stringtie:"
+    stringtie --version || true
+
+
+    # ============================================================
+    # Cleanup
+    # ============================================================
+
+    rm -rf \
+    /tmp/Python-2.7.18 \
+    /tmp/Python-2.7.18.tgz \
+    /tmp/squire_tools
+
+    apt-get clean
+
+    rm -rf /var/lib/apt/lists/*
+
+
+%runscript
+
+    exec /bin/bash "$@"
+
+
+%test
+
+    echo "================================"
+    echo "Main RNA-seq environment"
+    echo "================================"
+
+    echo "Python:"
+    python --version
+
+    echo "STAR:"
+    STAR --version
+
+    echo "samtools:"
+    samtools --version | head -1
+
+    echo "featureCounts:"
+    featureCounts -v
+
+    echo "fastp:"
+    fastp --version
+
+    echo "bedtools:"
+    bedtools --version
+
+    echo "R:"
+    R --version | head -1
+
+    echo "RNA-seq pipeline:"
+    which run_mapping.sh
+
+
+    echo
+    echo "================================"
+    echo "SQuIRE environment"
+    echo "================================"
+
+    export PATH="/opt/squire/bin:$PATH"
+
+    echo "SQuIRE:"
+    which squire
+
+    squire --help >/dev/null
+
+    echo "Python:"
+    /opt/squire/bin/python2.7 --version
+
+    echo
+    echo "SQuIRE installation OK"

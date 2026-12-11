@@ -1,0 +1,9 @@
+#%Module1.0
+proc ModulesHelp { } {
+  puts stderr "RNA-Seq helpers"
+}
+
+module-whatis "RNA-Seq helpers"
+
+prepend-path PATH /juno/work/greenbaum/software/modules/rnaseq-sasha/devel/bin/
+

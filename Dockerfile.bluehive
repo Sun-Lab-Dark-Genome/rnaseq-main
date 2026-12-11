@@ -1,0 +1,52 @@
+FROM debian:bookworm
+
+ENV LANG=C.UTF-8
+ENV LC_ALL=C.UTF-8
+ENV TERM=xterm
+
+RUN apt-get update -y && \
+    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+        python3 \
+        python-is-python3 \
+        python3-biopython \
+        python3-pysam \
+        gawk \
+        vim-nox \
+        pigz \
+        sed \
+        samtools \
+        default-jre \
+        libpicard-java \
+        fastp \
+        rna-star \
+        subread \
+        bedtools \
+        libssl3 \
+        zlib1g \
+        gnu-which \
+        r-cran-optparse \
+        r-cran-viridislite \
+        r-cran-gplots \
+        r-cran-ggplot2 \
+        r-cran-ggrepel \
+        r-cran-openxlsx \
+        r-bioc-rsubread \
+        r-bioc-edger \
+        r-bioc-limma \
+        r-bioc-deseq2 \
+        r-bioc-dexseq \
+        r-bioc-gsva \
+        r-bioc-biocparallel && \
+    apt-get clean && \
+    rm -rf /var/lib/apt/lists/*
+
+COPY . /opt/rnaseq
+
+RUN mkdir -p /usr/local/share && \
+    ln -sf /usr/share/java/picard.jar /usr/local/share/picard.jar && \
+    cd /opt/rnaseq && \
+    /bin/bash install.sh
+
+WORKDIR /work
+
+CMD ["/bin/bash"]

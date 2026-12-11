@@ -1,0 +1,8 @@
+#%Module1.0
+proc ModulesHelp { } {
+  puts stderr "RNA-Seq helpers"
+}
+
+module-whatis "RNA-Seq helpers"
+
+prepend-path PATH /usersoftware/greenbab/modules/rna-seq/devel/bin

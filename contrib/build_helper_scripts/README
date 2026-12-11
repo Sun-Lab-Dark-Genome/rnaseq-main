@@ -1,0 +1,9 @@
+annotation_rename_contigs.py -- rename contigs from gencode to UCSC names
+append-annot.R -- add additional columns to annot.tsv fion Biomart/other databasess
+exon-intron-annotation.py -- SAF annotation for exon-intron junctions
+extract_annotation.py -- annot.tsv from gencode genes.gtf
+extract_exon_annotation.py -- exon annotation from gencode genes.gtf: mapping exon -> gene
+extract_genes.py
+pp_embl+hitsgz.py -- convert Dfam to required formats
+gb2gtf.py
+README
