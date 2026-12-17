@@ -28,14 +28,17 @@ The reference database contains the mouse genome and repeat-consensus
 databases used by the pipeline:
 
 ``` text
+HG38
 MM38
-REPROD
+MM39 (raw files only, STAR index not yet built)
+REPROD35
+REPROD38
 ```
 
 For mouse RNA-seq, the normal reference order is:
 
 ``` bash
-REF_LIST="MM38 REPROD"
+REF_LIST="MM38 REPROD38"
 ```
 
 The genomic reference must come first. Reads are first mapped to the
@@ -224,7 +227,7 @@ INDEX_ROOT="/gpfs/fs2/scratch/ssun41_lab/shared/database/rnaseq-index"
 DATA_ROOT="/full/path/to/your/project"
 OUT_ROOT="$DATA_ROOT"
 
-REF_LIST="MM38 REPROD"
+REF_LIST="MM38 REPROD38"
 ```
 
 Check them with:
@@ -256,7 +259,7 @@ to edit
 :   References used for sequential mapping. For mouse:
 
 ``` bash
-REF_LIST="MM38 REPROD"
+REF_LIST="MM38 REPROD38"
 ```
 
 `STRAND`
@@ -547,7 +550,7 @@ squeue -u $USER
 For the normal mouse configuration:
 
 ``` bash
-REF_LIST="MM38 REPROD"
+REF_LIST="MM38 REPROD38"
 ```
 
 the workflow is conceptually:
@@ -569,7 +572,7 @@ STAR -> MM38
 unassigned reads
   |
   v
-STAR -> REPROD
+STAR -> REPROD38
   |
   v
 repeat-consensus counts
@@ -605,9 +608,19 @@ The shared BlueHive index root is:
 The main directories are:
 
 ``` text
+dfam35_raw/
+HG38/
 MM38/
-REPROD/
+MM39/
+REPROD35/
+REPROD38/
+REPROD_build/
+scripts/
 ```
+
+Use `REPROD38` as the repeat-consensus database with `MM38` and `MM39`
+(`REPROD35` is the Dfam 3.5 counterpart). Only databases containing a
+`STAR/` directory can be used in `REF_LIST`.
 
 ### MM38
 
@@ -663,9 +676,9 @@ The `locus_list` contains one entry for each locus in `mm10_all.bed`; for the cu
 
 > **Status:** The SQuIRE installation, reference build, and v4.2.4 container configuration have been verified on BlueHive. Full FASTQ → STAR → SQuIRE Count → joined-count end-to-end sample validation is the next validation step. Until that test passes, v4.2.3 remains available as the non-SQuIRE fallback.
 
-### REPROD
+### REPROD35 / REPROD38
 
-`REPROD` contains Dfam mouse repeat consensus sequences and its STAR
+`REPROD35` and `REPROD38` contain Dfam mouse repeat consensus sequences and its STAR
 index.
 
 The repeat-consensus STAR index is generated using:
@@ -790,7 +803,7 @@ and to include this bind in `apptainer exec`:
 --bind "$TMPDIR:$TMPDIR"
 ```
 
-This configuration was successfully validated using 100,000 paired reads from `10_M0_Female` through the complete mouse `MM38 -> REPROD` workflow.
+This configuration was successfully validated using 100,000 paired reads from `10_M0_Female` through the complete mouse `MM38 -> REPROD` (now `MM38 -> REPROD38`) workflow.
 
 ------------------------------------------------------------------------
 
