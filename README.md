@@ -29,16 +29,16 @@ databases used by the pipeline:
 
 ``` text
 HG38
-MM38
-MM39 (raw files only, STAR index not yet built)
-REPROD35
-REPROD38
+MM39
+HG38_repb  # Repbase
+MM39_repb
+rep38  # HG38 Dfam
 ```
 
 For mouse RNA-seq, the normal reference order is:
 
 ``` bash
-REF_LIST="MM38 REPROD38"
+REF_LIST="MM39 MM39_repb"
 ```
 
 The genomic reference must come first. Reads are first mapped to the
@@ -59,20 +59,7 @@ This does **not** mean the RNA-seq container is broken.
 
 Run Apptainer on a **compute node** or through a Slurm job.
 
-If you are already on a compute node, the BlueHive Apptainer executable
-is:
-
-``` bash
-/sfw/rhel9-x86_64/apptainer/1.4.1/bin/apptainer
-```
-
-You can test it with:
-
-``` bash
-/sfw/rhel9-x86_64/apptainer/1.4.1/bin/apptainer --version
-```
-
-The pipeline executables can be checked with:
+Check the pipeline executables with:
 
 ``` bash
 $APPTAINER exec "$SIF" which run_mapping.sh
@@ -83,23 +70,13 @@ Expected locations are under `/usr/local/bin/`.
 
 ------------------------------------------------------------------------
 
-## Shared lab installation
+The v4.2.4 SIF is group-accessible through the `ssun41_lab` Unix group, so
+you do not need access to the PI's personal scratch directory.
 
-The current v4.2.4 SIF is stored in the Sun Lab shared scratch space:
-
-```text
-/scratch/ssun41_lab/shared/software/rnaseq-stable/rnaseq-4.2.4.sif
-```
-
-This location is group-accessible through the `ssun41_lab` Unix group, so lab members do not need access to the PI's personal scratch directory.
-
-> **Important:** Apptainer execution should still be performed on a BlueHive compute node or through Slurm. Running the SIF on a login node such as `bluehive3` can produce `Failed to create user namespace: maximum number of user namespaces exceeded`, which is a login-node restriction rather than a SIF permission problem.
-
-1. **Project setup must be performed on a compute node.** Apptainer execution is restricted on the BlueHive login node and may fail with a user-namespace error. This includes running commands such as `rnsq-init.sh`, `rnsq-mkrawsamplelist.sh`, and `rnsq-mksamplelist.sh`.
-
-2. **After project setup is complete, leave the interactive compute node and return to the login node before submitting the Slurm mapping script with `sbatch`.**
-
-------------------------------------------------------------------------
+**Project setup** (`rnsq-init.sh`, `rnsq-mkrawsamplelist.sh`,
+`rnsq-mksamplelist.sh`) must run on a **compute node**. When setup is
+complete, exit back to the login node and submit the mapping script with
+`sbatch`.
 
 **In short:**
 
@@ -227,7 +204,7 @@ INDEX_ROOT="/gpfs/fs2/scratch/ssun41_lab/shared/database/rnaseq-index"
 DATA_ROOT="/full/path/to/your/project"
 OUT_ROOT="$DATA_ROOT"
 
-REF_LIST="MM38 REPROD38"
+REF_LIST="MM39 MM39_repb"
 ```
 
 Check them with:
@@ -236,12 +213,7 @@ Check them with:
 grep -E '^(INDEX_ROOT|DATA_ROOT|OUT_ROOT|REF_LIST)=' config.sh
 ```
 
-If you need to customized any thing, use 
-
-``` bash  
-nano, vim, Emacs
-```
-to edit
+Edit `config.sh` with `nano`, `vim` or `emacs` if needed.
 
 ### Important config options
 
@@ -259,7 +231,7 @@ to edit
 :   References used for sequential mapping. For mouse:
 
 ``` bash
-REF_LIST="MM38 REPROD38"
+REF_LIST="MM39 MM39_repb"
 ```
 
 `STRAND`
@@ -412,15 +384,7 @@ $APPTAINER exec \
 
 `run_mapping.sh` in v4.2.4 uses `${SLURM_CPUS_PER_TASK:-5}`. Inside a Slurm job it therefore uses the requested CPUs per task; outside Slurm it defaults to 5 threads.
 
-Submit from a BlueHive node where Slurm commands are available:
-
-## NOTE - After setup is complete exit the compute node:
-
-```bash
-exit
-```
-
-This returns you to the **login node**. Then go back to the project directory and submit the prepared Slurm script:
+After setup is complete, `exit` the compute node to return to the **login node**, then submit the prepared Slurm script:
 
 ``` bash
 cd /full/path/to/project
@@ -448,20 +412,8 @@ PD = pending
 R  = running
 ```
 
-For a pending job, inspect the reason:
-
-``` bash
-squeue -u $USER
-```
-
-For example:
-
-``` text
-(Resources)
-```
-
-means the scheduler is waiting for suitable resources. It does not
-indicate a pipeline error.
+A pending job showing `(Resources)` means the scheduler is waiting for
+suitable resources. It is not a pipeline error.
 
 After the job starts, inspect the Slurm logs:
 
@@ -543,14 +495,13 @@ squeue -u $USER
 ```
 
 ------------------------------------------------------------------------
-------------------------------------------------------------------------
 
 # What the mapping pipeline does
 
 For the normal mouse configuration:
 
 ``` bash
-REF_LIST="MM38 REPROD38"
+REF_LIST="MM39 MM39_repb"
 ```
 
 the workflow is conceptually:
@@ -562,7 +513,7 @@ FASTQ
 optional fastp QC/trimming
   |
   v
-STAR -> MM38
+STAR -> MM39
   |
   +--> gene counts
   |
@@ -572,7 +523,7 @@ STAR -> MM38
 unassigned reads
   |
   v
-STAR -> REPROD38
+STAR -> MM39_repb / MM39_dfam
   |
   v
 repeat-consensus counts
@@ -582,7 +533,7 @@ The pipeline uses STAR for alignment and featureCounts for
 assignment/counting.
 
 For the main genomic database, STAR uses splice-aware mapping. For
-databases whose names begin with `REP`, splicing is disabled for the
+databases whose names contain `repb`, splicing is disabled for the
 consensus-repeat mapping step.
 
 ------------------------------------------------------------------------
@@ -594,9 +545,9 @@ consensus-repeat mapping step.
 The current mouse workflow uses:
 
 ``` text
-Genome:      GRCm38.p6
-Annotation:  GENCODE M25
-Repeats:     Dfam 3.5
+Genome:      GRCm39
+Annotation:  GENCODE M39
+Repeats:     Dfam 3.5 / RepBase MM39 31.11
 ```
 
 The shared BlueHive index root is:
@@ -608,18 +559,17 @@ The shared BlueHive index root is:
 The main directories are:
 
 ``` text
-dfam35_raw/
 HG38/
-MM38/
 MM39/
-REPROD35/
-REPROD38/
+MM39_dfam/
+HG38_repb/
+MM39_repb/
 REPROD_build/
 scripts/
 ```
 
-Use `REPROD38` as the repeat-consensus database with `MM38` and `MM39`
-(`REPROD35` is the Dfam 3.5 counterpart). Only databases containing a
+Use `MM39_repb` as the repeat-consensus database with `MM39` (and `MM39_dfam`
+ is the Dfam 3.5 counterpart). Only databases containing a
 `STAR/` directory can be used in `REF_LIST`.
 
 ### MM38
@@ -649,19 +599,19 @@ STAR \
     --sjdbOverhang 260
 ```
 
-### SQuIRE reference for MM38
+### SQuIRE reference for MM39
 
-RNA-seq v4.2.4 adds optional SQuIRE 0.9.9.92 support. The validated MM38 reference layout is:
+RNA-seq v4.2.4 adds optional SQuIRE 0.9.9.92 support. The validated MM39 reference layout is:
 
 ``` text
 MM38/
 ├── squire_fetch/
-│   ├── mm10.chromFa/
-│   ├── mm10_chromInfo.txt
-│   └── mm10_rmsk.txt
+│   ├── mm39.chromFa/
+│   ├── mm39_chromInfo.txt
+│   └── mm39_rmsk.txt
 └── squire/
-    ├── mm10_all.bed
-    ├── mm10_all_copies.txt
+    ├── mm39_all.bed
+    ├── mm39_all_copies.txt
     └── locus_list
 ```
 
@@ -672,14 +622,14 @@ The pipeline calls SQuIRE Count with:
 -f <INDEX_ROOT>/<DB>/squire_fetch
 ```
 
-The `locus_list` contains one entry for each locus in `mm10_all.bed`; for the current MM38 build both contain 3,733,813 rows.
+The `locus_list` contains one entry for each locus in `mm39_all.bed`; for the current MM39 build both contain 3,780,784 rows.
 
 > **Status:** The SQuIRE installation, reference build, and v4.2.4 container configuration have been verified on BlueHive. Full FASTQ → STAR → SQuIRE Count → joined-count end-to-end sample validation is the next validation step. Until that test passes, v4.2.3 remains available as the non-SQuIRE fallback.
 
-### REPROD35 / REPROD38
+### MM39_repb / MM39_Dfam
 
-`REPROD35` and `REPROD38` contain Dfam mouse repeat consensus sequences and its STAR
-index.
+`MM39_repb` contains RepBase mouse repeat consensus sequences and its STAR
+index. `MM39_dfam` contains Dfam mouse repeat consensus sequences and its STAR index
 
 The repeat-consensus STAR index is generated using:
 
@@ -744,14 +694,7 @@ cat sample_list
 ls mapping/
 ```
 
-Set the BlueHive container variables:
-
-```bash
-APPTAINER=/sfw/rhel9-x86_64/apptainer/1.4.1/bin/apptainer
-SIF=/scratch/ssun41_lab/shared/software/rnaseq-stable/rnaseq-4.2.4.sif
-```
-
-Then join the counts:
+With `APPTAINER` and `SIF` set as in section 5, join the counts:
 
 ```bash
 $APPTAINER exec \
@@ -776,7 +719,7 @@ ls -lh CT/
 
 Typical outputs include gene counts, genomic repeat counts, repeat-consensus counts, and combined count tables. When `RUN_SQUIRE=1` was used successfully for the mapped samples, the join step also generates SQuIRE locus- and subfamily-level matrices (including `CT/squire_te.tsv` and `CT/squire_subf.tsv`).
 
-The v4.2.4 join code uses `nrow(subfamily_data)` when initializing the SQuIRE subfamily matrix. If the join step reports that a database-specific `jct` file is unavailable and skips MM38, check the upstream per-sample MM38 count outputs before rerunning mapping; that warning indicates a required joined/intermediate count input is missing rather than, by itself, a SQuIRE installation failure.
+The v4.2.4 join code uses `nrow(subfamily_data)` when initializing the SQuIRE subfamily matrix. If the join step reports that a database-specific `jct` file is unavailable and skips MM39, check the upstream per-sample MM39 count outputs before rerunning mapping; that warning indicates a required joined/intermediate count input is missing rather than, by itself, a SQuIRE installation failure.
 
 > **Important:** Run this step only after the expected samples have finished mapping successfully. Compare `sample_list` with the completed sample outputs under `mapping/` before joining counts.
 
@@ -803,7 +746,7 @@ and to include this bind in `apptainer exec`:
 --bind "$TMPDIR:$TMPDIR"
 ```
 
-This configuration was successfully validated using 100,000 paired reads from `10_M0_Female` through the complete mouse `MM38 -> REPROD` (now `MM38 -> REPROD38`) workflow.
+This configuration was successfully validated using 100,000 paired reads from `10_M0_Female` through the complete mouse `MM38 -> REPROD` (now `MM39 -> MM39_repb`) workflow.
 
 ------------------------------------------------------------------------
 
@@ -825,21 +768,6 @@ or, where available:
 ``` bash
 module load apptainer/1.4.1
 ```
-
-------------------------------------------------------------------------
-
-## User namespace error
-
-If you see:
-
-``` text
-Failed to create user namespace
-```
-
-you are probably trying to execute the container on a login node where
-Apptainer execution is restricted.
-
-Run it on a compute node or submit the operation through Slurm.
 
 ------------------------------------------------------------------------
 
@@ -866,28 +794,10 @@ $APPTAINER exec \
 
 Use this same physical-path pattern for other Apptainer commands in the project when needed.
 
-------------------------------------------------------------------------
-
-## `rnsq-init.sh` tries to create `/aux`, `/debug`, etc.
-
-If you see errors such as:
-
-``` text
-mkdir: cannot create directory '/aux': Read-only file system
-```
-
-the project working directory was not mounted/set correctly inside the
-container.
-
-Use:
-
-``` bash
-$APPTAINER exec \
-    --pwd "$PWD" \
-    --bind "$PWD:$PWD" \
-    "$SIF" \
-    rnsq-init.sh "$INDEX_ROOT"
-```
+A related symptom is `rnsq-init.sh` failing with
+`mkdir: cannot create directory '/aux': Read-only file system`. It means
+the project directory was not bound or set as `--pwd` inside the container;
+use `--pwd "$PWD" --bind "$PWD:$PWD"` as in section 6.
 
 ------------------------------------------------------------------------
 
@@ -902,21 +812,6 @@ After generating `raw_file_list`, always verify it:
 ``` bash
 head -30 raw_file_list
 ```
-
-------------------------------------------------------------------------
-
-## Job is pending with `(Resources)`
-
-This is a Slurm scheduling state, not a pipeline failure. The requested
-CPU/memory combination is waiting for an available node.
-
-Check:
-
-``` bash
-squeue -u $USER
-```
-
-and wait for the state to change from `PD` to `R`.
 
 ------------------------------------------------------------------------
 
@@ -952,7 +847,7 @@ The reference versions documented for this pipeline are:
 
 ``` text
 Human: hg38.p14 / GENCODE release 44 / Dfam 3.8
-Mouse: GRCm38.p6 / GENCODE release M25 / Dfam 3.5
+Mouse: GRCm39 / GENCODE release M39 / RepBase 31.11 / Dfam 3.5
 ```
 
 ------------------------------------------------------------------------
@@ -1021,3 +916,127 @@ The shared `.sif` binary itself is not stored in GitHub. On BlueHive, build it w
 RNA-Seq Pipeline v4.2.3 was validated end-to-end on BlueHive with a paired-end mouse subset. The test confirmed project initialization, project-local `config.sh`, corrected R1/R2 parsing, `MM38 -> REPROD` mapping, strand autodetection, counting, and the explicit `TMPDIR` workaround.
 
 For v4.2.4, the container build has been verified on BlueHive with SQuIRE 0.9.9.92, Slurm-aware threading (`NT=${SLURM_CPUS_PER_TASK:-5}`), the corrected `squire_fetch` path, the MM38 SQuIRE reference, and the SQuIRE subfamily join fix. End-to-end testing on a small set of RNA-seq samples is still in progress.
+
+
+
+# Building the MM39 (GRCm39) reference files
+
+Run everything from the MM39 directory on the cluster. `HELPERS` below is the path to `build_helper_scripts/`:
+
+```bash
+HELPERS=/scratch/ssun41_lab/shared/software/rnaseq-stable/rnaseq-github/contrib/build_helper_scripts
+cd /scratch/ssun41_lab/shared/database/rnaseq-index/MM39
+```
+
+## Final files
+
+| File | Made by | Needs |
+|---|---|---|
+| `genes.gtf` | download (step 1) | - |
+| `sequence.fa` | download (step 1) | - |
+| `annot.tsv` | `extract_annotation.py` | `genes.gtf` |
+| `annot_exon.tsv` | `extract_exon_annotation.py` | `genes.gtf` |
+| `exon-intron.saf` | `exon-intron-annotation.py` | `genes.gtf` (read from the current directory) |
+| `STAR/` | STAR `genomeGenerate` | `sequence.fa`, `genes.gtf` |
+| `squire/` | SQuIRE (step 6) | UCSC mm39 |
+
+## 1. Download the genome and annotation
+
+Use the GENCODE mouse annotation. Replace `M3X` with the release you want (check https://www.gencodegenes.org/mouse/releases.html).
+
+```bash
+wget https://ftp.ebi.ac.uk/pub/databases/gencode/Gencode_mouse/release_M3X/gencode.vM3X.primary_assembly.annotation.gtf.gz
+wget https://ftp.ebi.ac.uk/pub/databases/gencode/Gencode_mouse/release_M3X/GRCm39.primary_assembly.genome.fa.gz
+gunzip *.gz
+mv gencode.vM3X.primary_assembly.annotation.gtf genes.gtf
+mv GRCm39.primary_assembly.genome.fa sequence.fa
+```
+
+Why GENCODE and not RefSeq (`GCF_..._genomic.gtf`): the RefSeq GTF has no `exon_id`, and `extract_exon_annotation.py` skips lines without one, so `annot_exon.tsv` would come out empty. RefSeq also uses `NC_...` contig names.
+
+Check that the contig names in the GTF and FASTA match. GENCODE uses `chr1`, `chr2`, ...:
+
+```bash
+cut -f1 genes.gtf | grep -v '^#' | sort -u | head
+grep '>' sequence.fa | head
+```
+
+## 2. Rename contigs (only if the names don't match)
+
+Skip this step if both files use `chr` names. If the GTF uses different names, such as RefSeq accessions, rename them to UCSC names. The script takes two arguments, the alias file and then the GTF:
+
+```bash
+wget https://hgdownload.soe.ucsc.edu/goldenPath/mm39/bigZips/mm39.chromAlias.txt
+python3 $HELPERS/annotation_rename_contigs.py mm39.chromAlias.txt genes_orig.gtf > genes.gtf
+```
+
+The script raises a `KeyError` if the GTF has a contig that is not in the alias file.
+
+## 3. Gene annotation: `annot.tsv`
+
+**Annotation required:** the GENCODE GTF as `genes.gtf` (must contain `gene` lines with `gene_id`, `gene_name` and `gene_type`).
+
+```bash
+python3 $HELPERS/extract_annotation.py genes.gtf > annot.tsv
+```
+
+The `ensembl.gene.id`, `length`, `description`, `entrez.gene.id`, `uniprot.id` and `go.gene.id` columns are left as `NA`.
+
+Optional: fill them in with R (needs biomaRt, org.Mm.eg.db, org.Hs.eg.db and internet access). It reads and overwrites `annot.tsv` in the current directory:
+
+```bash
+Rscript $HELPERS/append-annot.R
+```
+
+## 4. Exon annotation: `annot_exon.tsv`
+
+**Annotation required:** the GENCODE GTF as `genes.gtf` (exon lines must have `gene_id` and `exon_id`). Pass `genes.gtf` explicitly. If the GTF is missing, empty 
+or lacks `exon_id` (e.g. RefSeq), the output is just the header line. The RefSeq GTF also breaks the attribute parsing.
+
+```bash
+python3 $HELPERS/extract_exon_annotation.py genes.gtf > annot_exon.tsv
+```
+
+## 5. Exon-intron junction SAF: `exon-intron.saf`
+
+**Annotation required:** the GENCODE GTF as `genes.gtf` in the current directory (it needs `transcript` and `exon` lines with `transcript_id` and `exon_number`).
+
+The script takes no arguments and reads `genes.gtf` from the current directory. Submit it with `build_exon_intron.sh` (copied from MM38 with the paths changed), or run it directly:
+
+```bash
+python3 $HELPERS/exon-intron-annotation.py > exon-intron.saf
+```
+
+It needs about 32 GB of memory.
+
+## 6. STAR index: `STAR/`
+
+**Annotation required:** the GENCODE GTF as `genes.gtf` plus the matching GRCm39 FASTA as `sequence.fa`. The contig names in both must match.
+
+Submit `build_STAR_MM39.sh` (copied from `MM38/build_STAR_MM38.sh` with `MM38` changed to `MM39`):
+
+```bash
+sbatch build_STAR_MM39.sh
+```
+
+It runs `STAR --runMode genomeGenerate --genomeDir STAR --genomeFastaFiles sequence.fa --sjdbGTFfile genes.gtf --sjdbOverhang 260` with 20 threads, 50 GB of memory and a 4 hour limit. `--sjdbOverhang 260` should be the read length minus 1. Change it if your reads are a different length.
+
+## 7. SQuIRE files: `squire/`
+
+These are not made by the helper scripts. They come from the `squire` tool inside the `rnaseq-4.2.3.sif` container.
+
+```bash
+squire Fetch -b mm39 -f squire_fetch -c -r -g -x -p 8 -v
+```
+
+In the MM38 build this failed once because `genePredToGtf` was not installed. Make sure it is available, then run `squire Clean`. I haven't confirmed that `squire Clean` produces `mm39_all.bed`, `mm39_all_copies.txt` and `locus_list`, so check the SQuIRE docs and the MM38 SQuIRE log.
+
+## Checks
+
+```bash
+head -3 annot.tsv annot_exon.tsv exon-intron.saf
+wc -l annot.tsv annot_exon.tsv exon-intron.saf
+head STAR/chrName.txt
+```
+
+The `chr` names in `annot_exon.tsv`, `exon-intron.saf` and `STAR/chrName.txt` should be the same.
