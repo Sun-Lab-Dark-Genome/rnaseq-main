@@ -460,11 +460,16 @@ PROJECT=/full/path/to/project
 APPTAINER=/sfw/rhel9-x86_64/apptainer/1.4.1/bin/apptainer
 SIF=/scratch/ssun41_lab/shared/software/rnaseq-stable/rnaseq-4.2.4.sif
 
-cd "$PROJECT"
 
 sample=$(awk -v n="$SLURM_ARRAY_TASK_ID" 'NR==n {print; exit}' sample_list)
 
 echo "Running sample: $sample"
+
+## set a temporary working directory for each sample so intermediate alignment files don't collide
+export TMPDIR=“${PROJECT}/TMP_${sample}”
+mkdir -p “$TMPDIR”
+
+cd "$PROJECT"
 
 $APPTAINER exec \
     --pwd "$PROJECT" \
